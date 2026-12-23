@@ -1,0 +1,73 @@
+name: ReadFrog
+options:
+  bundleIdPrefix: app.readfrog
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.70.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+
+targets:
+  ReadFrog:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.readfrog.ReadFrog
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: ReadFrogExtension
+        embed: true
+
+  ReadFrogExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extension
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.readfrog.ReadFrog.Extension
+        INFOPLIST_FILE: Extension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    postBuildScripts:
+      # Copy the built Safari web extension (pnpm build:safari) into the
+      # .appex bundle's Resources root, where Safari expects manifest.json.
+      - name: Copy Safari web extension resources
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          EXT="${SRCROOT}/../.output/safari-mv3"
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          if [ ! -f "$EXT/manifest.json" ]; then
+            echo "error: $EXT/manifest.json not found. Run 'pnpm build:safari' first."
+            exit 1
+          fi
+          mkdir -p "$DEST"
+          rsync -a "$EXT/" "$DEST/"
+
+schemes:
+  ReadFrog:
+    build:
+      targets:
+        ReadFrog: all
+    run:
+      config: Debug
+    archive:
+      config: Release

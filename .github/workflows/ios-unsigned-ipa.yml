@@ -1,0 +1,81 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-unsigned-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      # Placeholder values so the WXT env validation passes in CI.
+      # Override via repository secrets/vars if your fork needs real ones.
+      WXT_POSTHOG_HOST: https://us.i.posthog.com
+      WXT_POSTHOG_API_KEY: phc_ci_placeholder
+      WXT_GOOGLE_CLIENT_ID: ci-placeholder.apps.googleusercontent.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Safari extension
+        run: pnpm run build:safari
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml --project ios
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project ios/ReadFrog.xcodeproj \
+            -scheme ReadFrog \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/ReadFrog.app out/Payload/
+          cd out
+          zip -qry ReadFrog-unsigned.ipa Payload
+          ls -lh ReadFrog-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReadFrog-unsigned-ipa
+          path: out/ReadFrog-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Publish IPA to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-ipa-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" out/ReadFrog-unsigned.ipa \
+            --title "Read Frog iOS unsigned IPA ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned IPA built from ${GITHUB_SHA}. Sign it yourself (Sideloadly, AltStore, Xcode)."
