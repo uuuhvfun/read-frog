@@ -2,6 +2,10 @@ name: iOS unsigned IPA
 
 on:
   workflow_dispatch:
+  schedule:
+    # GitHub's macOS runner pool is often at capacity; retry hourly until the
+    # IPA builds, then disable this schedule or let it publish new releases.
+    - cron: "17 * * * *"
   push:
     branches: [main]
     paths:
