@@ -53,3 +53,5 @@ If you only need the unsigned IPA (for Sideloadly / AltStore), run the
 - Free Apple ID signing expires after 7 days; a paid developer account lasts a year.
 - iOS may kill long-running extension background work. If a translation stops,
   re-open Read Frog from the toolbar.
+
+# retry trigger
