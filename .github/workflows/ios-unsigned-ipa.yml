@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     env:
       # Placeholder values so the WXT env validation passes in CI.
       # Override via repository secrets/vars if your fork needs real ones.
